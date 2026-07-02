@@ -1,0 +1,140 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { FormProvider, useForm } from 'react-hook-form';
+import { InlineMath } from 'react-katex';
+import { EFFORT_MULTIPLIERS, SCALE_FACTORS } from '../cocomo-engine';
+import { KslocInput } from '../components/form/KslocInput';
+import { RatingSelect } from '../components/form/RatingSelect';
+import { SectionCard } from '../components/form/SectionCard';
+import { HistoryPanel } from '../components/result/HistoryPanel';
+import { ResultPanel } from '../components/result/ResultPanel';
+import { StepByStepBreakdown } from '../components/result/StepByStepBreakdown';
+import { useCocomoEstimate } from '../hooks/useCocomoEstimate';
+import { useEstimationHistory } from '../hooks/useEstimationHistory';
+import {
+  defaultFormValues,
+  estimatorSchema,
+  type EstimatorFormValues,
+} from '../schemas/estimator.schema';
+
+export function EstimatorPage() {
+  const methods = useForm<EstimatorFormValues>({
+    resolver: zodResolver(estimatorSchema),
+    defaultValues: defaultFormValues as unknown as EstimatorFormValues,
+    mode: 'onSubmit',
+  });
+
+  const { breakdown, compute } = useCocomoEstimate();
+  const history = useEstimationHistory();
+
+  const onSubmit = methods.handleSubmit((values) => {
+    const result = compute(values);
+    history.save(result); // cada cálculo válido se guarda en el historial
+  });
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-screen-2xl px-4 py-6">
+          <h1 className="text-2xl font-bold text-slate-900">Estimador COCOMO II</h1>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
+            <span>Modelo Post-Architecture ·</span>
+            <InlineMath math="PM = A \times Size^{E} \times EAF" />
+            <span>·</span>
+            <InlineMath math="A = 2.94,\ B = 0.91" />
+          </p>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-screen-2xl px-4 py-8">
+        {/* Escritorio (≥1024px): 2 columnas. Móvil: una sola columna, orden 1→2→3→4. */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+          {/* Columna izquierda — ingreso de datos */}
+          <FormProvider {...methods}>
+            <form onSubmit={onSubmit} className="space-y-6">
+              <SectionCard step={1} title="Tamaño del software">
+                <KslocInput />
+              </SectionCard>
+
+              <SectionCard
+                step={2}
+                title="Factores de Escala (5)"
+                description={
+                  <span className="inline-flex flex-wrap items-center gap-x-1">
+                    Determinan el exponente <InlineMath math="E" />. Suma{' '}
+                    <InlineMath math="\Sigma SF" />.
+                  </span>
+                }
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {SCALE_FACTORS.map((sf) => (
+                    <RatingSelect key={sf.key} table={sf} name={`scaleFactors.${sf.key}`} />
+                  ))}
+                </div>
+              </SectionCard>
+
+              <SectionCard
+                step={3}
+                title="Multiplicadores de Esfuerzo (17)"
+                description={
+                  <span className="inline-flex flex-wrap items-center gap-x-1">
+                    Su producto es el <InlineMath math="EAF" />. Cada driver muestra solo los
+                    niveles válidos de su tabla.
+                  </span>
+                }
+              >
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {EFFORT_MULTIPLIERS.map((em) => (
+                    <RatingSelect key={em.key} table={em} name={`effortMultipliers.${em.key}`} />
+                  ))}
+                </div>
+              </SectionCard>
+
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  className="rounded-md bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 active:bg-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
+                >
+                  Calcular esfuerzo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => methods.reset(defaultFormValues as unknown as EstimatorFormValues)}
+                  className="rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+                >
+                  Reiniciar
+                </button>
+              </div>
+            </form>
+          </FormProvider>
+
+          {/* Columna derecha — resumen del resultado (sticky en escritorio) */}
+          <div className="lg:sticky lg:top-6">
+            <SectionCard step={4} title="Resultado">
+              <ResultPanel breakdown={breakdown} />
+            </SectionCard>
+          </div>
+        </div>
+
+        {/* A todo el ancho: el cálculo paso a paso (con sus gráficos) */}
+        {breakdown && (
+          <div className="mt-6">
+            <SectionCard title="Cálculo paso a paso">
+              <StepByStepBreakdown breakdown={breakdown} />
+            </SectionCard>
+          </div>
+        )}
+
+        {/* A todo el ancho: historial */}
+        <div className="mt-6">
+          <SectionCard title="Historial de estimaciones">
+            <HistoryPanel
+              records={history.records}
+              onDelete={history.remove}
+              onClear={history.clear}
+            />
+          </SectionCard>
+        </div>
+      </main>
+    </div>
+  );
+}

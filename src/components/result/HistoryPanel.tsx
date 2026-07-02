@@ -1,0 +1,139 @@
+import { InlineMath } from 'react-katex';
+import { RATING_LABELS, type Rating } from '../../cocomo-engine';
+import type { EstimationRecord } from '../../services/historyStorage';
+
+// jsPDF se carga bajo demanda al exportar (code-splitting).
+async function handleExportRecord(record: EstimationRecord) {
+  const { exportRecordPdf } = await import('../../services/pdfExport');
+  await exportRecordPdf(record);
+}
+
+interface Props {
+  records: ReadonlyArray<EstimationRecord>;
+  onDelete: (id: string) => void;
+  onClear: () => void;
+}
+
+/** Fecha legible en español a partir del ISO almacenado. */
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+/** Lista compacta de niveles elegidos (p. ej. "PREC: Muy Bajo"). */
+function LevelChips({ selections }: { selections: Record<string, Rating> }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {Object.entries(selections).map(([key, rating]) => (
+        <span
+          key={key}
+          className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600"
+          title={RATING_LABELS[rating]}
+        >
+          <span className="font-mono font-semibold text-slate-500">{key}</span> {rating}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete: (id: string) => void }) {
+  return (
+    <li className="rounded-md border border-slate-200 bg-white p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-xs text-slate-500">{formatDate(record.createdAt)}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-slate-700">
+            <span>KSLOC</span>
+            <span className="font-mono font-semibold">{record.ksloc}</span>
+            <span className="text-slate-300">·</span>
+            <InlineMath math="E" />
+            <span className="font-mono">{record.E.toFixed(4)}</span>
+            <span className="text-slate-300">·</span>
+            <InlineMath math="EAF" />
+            <span className="font-mono">{record.EAF.toFixed(3)}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <div className="font-mono text-lg font-semibold text-brand-700">
+              {record.PM.toFixed(1)}
+            </div>
+            <div className="text-[10px] uppercase text-slate-500">pers-mes</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleExportRecord(record)}
+            aria-label="Exportar este registro a PDF"
+            className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(record.id)}
+            aria-label="Eliminar registro"
+            className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300"
+          >
+            Eliminar
+          </button>
+        </div>
+      </div>
+
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-medium text-slate-500">
+          Ver niveles elegidos
+        </summary>
+        <div className="mt-2 space-y-2">
+          <div>
+            <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
+              Factores de Escala (<InlineMath math={`\\Sigma SF = ${record.sumaSF.toFixed(2)}`} />)
+            </div>
+            <LevelChips selections={record.scaleFactors} />
+          </div>
+          <div>
+            <div className="mb-1 text-[11px] font-semibold uppercase text-slate-500">
+              Multiplicadores de Esfuerzo
+            </div>
+            <LevelChips selections={record.effortMultipliers} />
+          </div>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+/** Panel de historial de estimaciones (persistido en localStorage). */
+export function HistoryPanel({ records, onDelete, onClear }: Props) {
+  if (records.length === 0) {
+    return (
+      <p className="text-sm text-slate-500">
+        Aún no hay estimaciones guardadas. Cada cálculo se guarda automáticamente aquí.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-slate-500">
+          {records.length} {records.length === 1 ? 'estimación guardada' : 'estimaciones guardadas'}
+        </span>
+        <button
+          type="button"
+          onClick={onClear}
+          className="rounded px-1.5 py-1 text-xs font-medium text-red-600 hover:underline focus:outline-none focus:ring-2 focus:ring-red-300"
+        >
+          Borrar todo
+        </button>
+      </div>
+      <ul className="space-y-2">
+        {records.map((record) => (
+          <HistoryItem key={record.id} record={record} onDelete={onDelete} />
+        ))}
+      </ul>
+    </div>
+  );
+}

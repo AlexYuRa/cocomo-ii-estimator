@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Capa de tokens de marca (OKLCH: lightness chroma hue).
+ * Acento "terracota cálido": acción primaria, selección, foco, secuencia y
+ * énfasis del resultado. Los neutros siguen siendo `slate` (frío) a propósito:
+ * neutro frío + acento cálido = contraste sobrio y con carácter.
+ * Canales separados por espacios para permitir opacidad vía Tailwind.
+ */
+:root {
+  --brand-50: oklch(0.971 0.012 58);
+  --brand-100: oklch(0.941 0.026 56);
+  --brand-200: oklch(0.893 0.047 54);
+  --brand-300: oklch(0.822 0.073 52);
+  --brand-400: oklch(0.716 0.105 50);
+  --brand-500: oklch(0.622 0.126 49);
+  --brand-600: oklch(0.552 0.134 48);
+  --brand-700: oklch(0.472 0.118 46);
+  --brand-800: oklch(0.405 0.098 44);
+  --brand-900: oklch(0.345 0.080 42);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Respeta la preferencia de movimiento reducido: anula transiciones/animaciones. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
