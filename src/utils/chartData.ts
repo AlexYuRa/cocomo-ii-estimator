@@ -118,11 +118,12 @@ export function historyComparisonData(
     .reverse(); // el historial guarda el más reciente primero; el eje X va cronológico
 }
 
-/** Etiqueta compacta de un registro para ejes/leyendas. */
+/** Etiqueta compacta de un registro para ejes/leyendas (nombre si existe). */
 function recordLabel(record: EstimationRecord): string {
+  const base = record.projectName?.trim() || `${record.ksloc} KSLOC`;
   const d = new Date(record.createdAt);
   const fecha = Number.isNaN(d.getTime())
     ? ''
     : ` · ${d.toLocaleDateString('es', { day: '2-digit', month: '2-digit' })}`;
-  return `${record.ksloc} KSLOC${fecha}`;
+  return `${base}${fecha}`;
 }

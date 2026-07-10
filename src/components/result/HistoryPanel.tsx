@@ -1,8 +1,9 @@
 import { Suspense, lazy } from 'react';
-import { FileDown, History, Trash2 } from 'lucide-react';
+import { FileDown, FolderOpen, History, Trash2 } from 'lucide-react';
 import { InlineMath } from 'react-katex';
 import { RATING_LABELS, type Rating } from '../../cocomo-engine';
 import type { EstimationRecord } from '../../services/historyStorage';
+import { ConfirmButton } from '../ui/ConfirmButton';
 
 // Recharts es pesado: el gráfico de comparación se carga de forma diferida.
 const HistoryComparisonChart = lazy(() =>
@@ -19,6 +20,8 @@ async function handleExportRecord(record: EstimationRecord) {
 
 interface Props {
   records: ReadonlyArray<EstimationRecord>;
+  /** Repuebla el formulario con este registro. */
+  onLoad: (record: EstimationRecord) => void;
   onDelete: (id: string) => void;
   onClear: () => void;
 }
@@ -48,11 +51,22 @@ function LevelChips({ selections }: { selections: Record<string, Rating> }) {
   );
 }
 
-function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete: (id: string) => void }) {
+function HistoryItem({
+  record,
+  onLoad,
+  onDelete,
+}: {
+  record: EstimationRecord;
+  onLoad: (record: EstimationRecord) => void;
+  onDelete: (id: string) => void;
+}) {
   return (
     <li className="rounded-md border border-slate-200 bg-white p-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
+          {record.projectName && (
+            <div className="text-sm font-semibold text-slate-800">{record.projectName}</div>
+          )}
           <div className="text-xs text-slate-500">{formatDate(record.createdAt)}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-slate-700">
             <span>KSLOC</span>
@@ -74,6 +88,15 @@ function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete:
           </div>
           <button
             type="button"
+            onClick={() => onLoad(record)}
+            aria-label="Cargar esta estimación en el formulario"
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            Cargar
+          </button>
+          <button
+            type="button"
             onClick={() => handleExportRecord(record)}
             aria-label="Exportar este registro a PDF"
             className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
@@ -81,15 +104,16 @@ function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete:
             <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
             PDF
           </button>
-          <button
-            type="button"
-            onClick={() => onDelete(record.id)}
+          <ConfirmButton
+            onConfirm={() => onDelete(record.id)}
+            icon={Trash2}
             aria-label="Eliminar registro"
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300"
+            confirmLabel="¿Eliminar?"
+            className="inline-flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-red-300 border-slate-200 text-red-600 hover:bg-red-50"
+            armedClassName="!border-red-300 !bg-red-50 font-semibold"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Eliminar
-          </button>
+          </ConfirmButton>
         </div>
       </div>
 
@@ -117,7 +141,7 @@ function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete:
 }
 
 /** Panel de historial de estimaciones (persistido en localStorage). */
-export function HistoryPanel({ records, onDelete, onClear }: Props) {
+export function HistoryPanel({ records, onLoad, onDelete, onClear }: Props) {
   if (records.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -159,17 +183,18 @@ export function HistoryPanel({ records, onDelete, onClear }: Props) {
         <span className="text-sm text-slate-500">
           {records.length} {records.length === 1 ? 'estimación guardada' : 'estimaciones guardadas'}
         </span>
-        <button
-          type="button"
-          onClick={onClear}
-          className="rounded px-1.5 py-1 text-xs font-medium text-red-600 hover:underline focus:outline-none focus:ring-2 focus:ring-red-300"
+        <ConfirmButton
+          onConfirm={onClear}
+          confirmLabel="¿Borrar todo el historial?"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs font-medium text-red-600 hover:underline focus:outline-none focus:ring-2 focus:ring-red-300"
+          armedClassName="rounded bg-red-50 font-semibold no-underline"
         >
           Borrar todo
-        </button>
+        </ConfirmButton>
       </div>
       <ul className="space-y-2">
         {records.map((record) => (
-          <HistoryItem key={record.id} record={record} onDelete={onDelete} />
+          <HistoryItem key={record.id} record={record} onLoad={onLoad} onDelete={onDelete} />
         ))}
       </ul>
     </div>

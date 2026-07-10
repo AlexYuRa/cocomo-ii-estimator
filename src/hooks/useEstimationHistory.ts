@@ -17,9 +17,15 @@ import {
 export function useEstimationHistory() {
   const [records, setRecords] = useState<EstimationRecord[]>(() => loadHistory());
 
-  const save = useCallback((breakdown: EstimateBreakdown) => {
-    setRecords(addRecord(buildRecord(breakdown)));
-  }, []);
+  const save = useCallback(
+    (
+      breakdown: EstimateBreakdown,
+      meta: { projectName?: string; costoMensual?: number; moneda?: string } = {},
+    ) => {
+      setRecords(addRecord(buildRecord(breakdown, meta)));
+    },
+    [],
+  );
 
   const remove = useCallback((id: string) => {
     setRecords(deleteRecord(id));

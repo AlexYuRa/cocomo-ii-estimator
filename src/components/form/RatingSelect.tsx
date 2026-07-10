@@ -4,13 +4,13 @@ import {
   allowedRatings,
   type RatingTable,
 } from '../../cocomo-engine';
-import type { EstimatorFormValues } from '../../schemas/estimator.schema';
+import type { EstimatorFormInput } from '../../schemas/estimator.schema';
 import { Tooltip } from './Tooltip';
 
 interface RatingSelectProps<K extends string> {
   table: RatingTable<K>;
   /** Ruta del campo en el formulario, p. ej. "scaleFactors.PREC". */
-  name: Path<EstimatorFormValues>;
+  name: Path<EstimatorFormInput>;
 }
 
 /**
@@ -21,7 +21,7 @@ interface RatingSelectProps<K extends string> {
  * asume que los 22 selects tienen las mismas opciones.
  */
 export function RatingSelect<K extends string>({ table, name }: RatingSelectProps<K>) {
-  const { register } = useFormContext<EstimatorFormValues>();
+  const { register } = useFormContext<EstimatorFormInput>();
   const options = allowedRatings(table);
 
   return (

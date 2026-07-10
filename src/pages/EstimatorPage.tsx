@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Calculator, History, ListOrdered, RotateCcw, Sigma } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { InlineMath } from 'react-katex';
 import { EFFORT_MULTIPLIERS, SCALE_FACTORS } from '../cocomo-engine';
 import { KslocInput } from '../components/form/KslocInput';
+import { ProjectNameInput } from '../components/form/ProjectNameInput';
 import { RatingSelect } from '../components/form/RatingSelect';
 import { SectionCard } from '../components/form/SectionCard';
 import { HistoryPanel } from '../components/result/HistoryPanel';
@@ -11,26 +13,66 @@ import { ResultPanel } from '../components/result/ResultPanel';
 import { StepByStepBreakdown } from '../components/result/StepByStepBreakdown';
 import { useCocomoEstimate } from '../hooks/useCocomoEstimate';
 import { useEstimationHistory } from '../hooks/useEstimationHistory';
+import type { EstimationRecord } from '../services/historyStorage';
 import {
   defaultFormValues,
   estimatorSchema,
+  type EstimatorFormInput,
   type EstimatorFormValues,
 } from '../schemas/estimator.schema';
 
 export function EstimatorPage() {
-  const methods = useForm<EstimatorFormValues>({
+  // Tres genéricos: el formulario vive como Input (ksloc = texto del <input>)
+  // y handleSubmit entrega Values (ksloc = number, ya validado). Sin casts.
+  const methods = useForm<EstimatorFormInput, unknown, EstimatorFormValues>({
     resolver: zodResolver(estimatorSchema),
-    defaultValues: defaultFormValues as unknown as EstimatorFormValues,
+    defaultValues: defaultFormValues,
     mode: 'onSubmit',
   });
 
   const { breakdown, compute } = useCocomoEstimate();
   const history = useEstimationHistory();
 
+  // Metadatos del cálculo: acompañan al resultado (historial, PDF, exportes)
+  // pero NO afectan al modelo, por eso no viven en el motor.
+  const [projectName, setProjectName] = useState('');
+  const [moneda, setMoneda] = useState('S/');
+  const [costoMensual, setCostoMensual] = useState('');
+
   const onSubmit = methods.handleSubmit((values) => {
     const result = compute(values);
-    history.save(result); // cada cálculo válido se guarda en el historial
+    setProjectName(values.projectName);
+    const costoNum = Number(costoMensual);
+    history.save(result, {
+      projectName: values.projectName,
+      ...(Number.isFinite(costoNum) && costoNum > 0 ? { costoMensual: costoNum, moneda } : {}),
+    });
   });
+
+  /** Repuebla el formulario con un registro del historial y recalcula (sin duplicarlo). */
+  const loadRecord = useCallback(
+    (record: EstimationRecord) => {
+      methods.reset({
+        projectName: record.projectName ?? '',
+        ksloc: String(record.ksloc),
+        scaleFactors: record.scaleFactors,
+        effortMultipliers: record.effortMultipliers,
+      });
+      setProjectName(record.projectName ?? '');
+      if (record.costoMensual && record.costoMensual > 0) {
+        setCostoMensual(String(record.costoMensual));
+        setMoneda(record.moneda ?? 'S/');
+      }
+      compute({
+        projectName: record.projectName ?? '',
+        ksloc: record.ksloc,
+        scaleFactors: record.scaleFactors,
+        effortMultipliers: record.effortMultipliers,
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [methods, compute],
+  );
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800">
@@ -57,8 +99,11 @@ export function EstimatorPage() {
           {/* Columna izquierda — ingreso de datos */}
           <FormProvider {...methods}>
             <form onSubmit={onSubmit} className="space-y-6">
-              <SectionCard step={1} title="Tamaño del software">
-                <KslocInput />
+              <SectionCard step={1} title="Datos del proyecto">
+                <div className="space-y-4">
+                  <ProjectNameInput />
+                  <KslocInput />
+                </div>
               </SectionCard>
 
               <SectionCard
@@ -105,7 +150,7 @@ export function EstimatorPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => methods.reset(defaultFormValues as unknown as EstimatorFormValues)}
+                  onClick={() => methods.reset(defaultFormValues)}
                   className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -118,7 +163,14 @@ export function EstimatorPage() {
           {/* Columna derecha — resumen del resultado (sticky en escritorio) */}
           <div className="lg:sticky lg:top-6">
             <SectionCard step={4} title="Resultado">
-              <ResultPanel breakdown={breakdown} />
+              <ResultPanel
+                breakdown={breakdown}
+                projectName={projectName}
+                moneda={moneda}
+                onMonedaChange={setMoneda}
+                costoMensual={costoMensual}
+                onCostoMensualChange={setCostoMensual}
+              />
             </SectionCard>
           </div>
         </div>
@@ -137,6 +189,7 @@ export function EstimatorPage() {
           <SectionCard icon={History} title="Historial de estimaciones">
             <HistoryPanel
               records={history.records}
+              onLoad={loadRecord}
               onDelete={history.remove}
               onClear={history.clear}
             />

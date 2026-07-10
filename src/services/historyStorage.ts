@@ -8,6 +8,8 @@ import type {
 export interface EstimationRecord {
   readonly id: string;
   readonly createdAt: string; // ISO 8601
+  /** Nombre del proyecto (opcional; los registros v1 antiguos no lo tienen). */
+  readonly projectName?: string;
   readonly ksloc: number;
   readonly scaleFactors: ScaleFactorSelections;
   readonly effortMultipliers: EffortMultiplierSelections;
@@ -15,6 +17,9 @@ export interface EstimationRecord {
   readonly E: number;
   readonly EAF: number;
   readonly PM: number;
+  /** Costo mensual por desarrollador vigente al calcular (opcional). */
+  readonly costoMensual?: number;
+  readonly moneda?: string;
 }
 
 /** Clave versionada: si el formato cambia, se sube a v2 sin romper datos viejos. */
@@ -104,7 +109,13 @@ function generateId(): string {
  */
 export function buildRecord(
   breakdown: EstimateBreakdown,
-  meta: { id?: string; createdAt?: string } = {},
+  meta: {
+    id?: string;
+    createdAt?: string;
+    projectName?: string;
+    costoMensual?: number;
+    moneda?: string;
+  } = {},
 ): EstimationRecord {
   const scaleFactors = Object.fromEntries(
     breakdown.scaleFactorLines.map((line) => [line.key, line.rating]),
@@ -117,6 +128,7 @@ export function buildRecord(
   return {
     id: meta.id ?? generateId(),
     createdAt: meta.createdAt ?? new Date().toISOString(),
+    ...(meta.projectName ? { projectName: meta.projectName } : {}),
     ksloc: breakdown.ksloc,
     scaleFactors,
     effortMultipliers,
@@ -124,5 +136,8 @@ export function buildRecord(
     E: breakdown.E,
     EAF: breakdown.EAF,
     PM: breakdown.PM,
+    ...(meta.costoMensual && meta.costoMensual > 0
+      ? { costoMensual: meta.costoMensual, moneda: meta.moneda }
+      : {}),
   };
 }

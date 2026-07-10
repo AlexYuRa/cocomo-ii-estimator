@@ -28,6 +28,11 @@ const effortMultiplierKeys = EFFORT_MULTIPLIERS.map((em) => em.key);
  * debe ser finito y estrictamente positivo (ni vacío ni negativo).
  */
 export const estimatorSchema = z.object({
+  projectName: z
+    .string()
+    .trim()
+    .max(80, 'El nombre no puede exceder 80 caracteres.')
+    .default(''),
   ksloc: z
     .union([z.string(), z.number()])
     .transform((v) => (typeof v === 'string' ? v.trim() : v))
@@ -44,15 +49,18 @@ export const estimatorSchema = z.object({
   effortMultipliers: ratingsObject(effortMultiplierKeys),
 });
 
-/** Tipo del formulario derivado del esquema (fuente única de verdad). */
-export type EstimatorFormValues = z.infer<typeof estimatorSchema>;
+/**
+ * Dos tipos derivados del MISMO esquema (fuente única de verdad):
+ * - Input: lo que vive en el formulario (ksloc aún como texto del <input>).
+ * - Values: lo que entrega handleSubmit tras validar/coaccionar (ksloc: number).
+ * Así el useForm tipa el estado crudo sin casts.
+ */
+export type EstimatorFormInput = z.input<typeof estimatorSchema>;
+export type EstimatorFormValues = z.output<typeof estimatorSchema>;
 
 /** Valores iniciales: KSLOC vacío y todos los drivers en Nominal (EAF = 1). */
-export const defaultFormValues: {
-  ksloc: string;
-  scaleFactors: Record<ScaleFactorKey, Rating>;
-  effortMultipliers: Record<EffortMultiplierKey, Rating>;
-} = {
+export const defaultFormValues: EstimatorFormInput = {
+  projectName: '',
   ksloc: '',
   scaleFactors: Object.fromEntries(
     scaleFactorKeys.map((k) => [k, 'N']),

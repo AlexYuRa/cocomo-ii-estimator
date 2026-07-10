@@ -1,5 +1,5 @@
 import { useFormContext } from 'react-hook-form';
-import type { EstimatorFormValues } from '../../schemas/estimator.schema';
+import type { EstimatorFormInput } from '../../schemas/estimator.schema';
 import { Tooltip } from './Tooltip';
 
 /** Input numérico de tamaño (KSLOC). Validado por Zod vía el resolver. */
@@ -7,7 +7,7 @@ export function KslocInput() {
   const {
     register,
     formState: { errors },
-  } = useFormContext<EstimatorFormValues>();
+  } = useFormContext<EstimatorFormInput>();
 
   const error = errors.ksloc?.message;
 

@@ -1,12 +1,14 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
+  calcularCosto,
   estimate,
   estimateSchedule,
   type EstimateBreakdown,
   type FactorLine,
 } from '../cocomo-engine';
 import { GENERAL_FORMULAS, eLatex, fLatex, pmLatex, tdevLatex } from '../utils/latexFormulas';
+import { exportFileName, hasCosto, resolveDate, type ExportMeta } from './exportMeta';
 import type { EstimationRecord } from './historyStorage';
 
 const MARGIN_X = 40;
@@ -21,11 +23,10 @@ const PAGE_BOTTOM = 40;
  */
 export async function exportEstimatePdf(
   breakdown: EstimateBreakdown,
-  createdAt: Date | string = new Date(),
+  meta: ExportMeta = {},
 ): Promise<void> {
-  const date = typeof createdAt === 'string' ? new Date(createdAt) : createdAt;
-  const doc = await buildEstimateDoc(breakdown, date);
-  doc.save(`cocomo-ii-estimacion-${fileStamp(date)}.pdf`);
+  const doc = await buildEstimateDoc(breakdown, meta);
+  doc.save(exportFileName(meta, 'pdf'));
 }
 
 /** Reconstruye el desglose desde un registro guardado y exporta su PDF. */
@@ -35,7 +36,12 @@ export async function exportRecordPdf(record: EstimationRecord): Promise<void> {
     scaleFactors: record.scaleFactors,
     effortMultipliers: record.effortMultipliers,
   });
-  await exportEstimatePdf(breakdown, record.createdAt);
+  await exportEstimatePdf(breakdown, {
+    createdAt: record.createdAt,
+    projectName: record.projectName,
+    costoMensual: record.costoMensual,
+    moneda: record.moneda,
+  });
 }
 
 /**
@@ -44,9 +50,9 @@ export async function exportRecordPdf(record: EstimationRecord): Promise<void> {
  */
 export async function buildEstimateDoc(
   breakdown: EstimateBreakdown,
-  createdAt: Date | string = new Date(),
+  meta: ExportMeta = {},
 ): Promise<jsPDF> {
-  const date = typeof createdAt === 'string' ? new Date(createdAt) : createdAt;
+  const date = resolveDate(meta);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const maxWidth = doc.internal.pageSize.getWidth() - 2 * MARGIN_X;
   const schedule = estimateSchedule(breakdown);
@@ -56,6 +62,11 @@ export async function buildEstimateDoc(
   doc.setFont('helvetica', 'bold').setFontSize(16);
   doc.text('Estimación COCOMO II — Post-Architecture', MARGIN_X, y);
   y += 18;
+  if (meta.projectName) {
+    doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(60);
+    doc.text(`Proyecto: ${meta.projectName}`, MARGIN_X, y);
+    y += 16;
+  }
   doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(110);
   doc.text(`Fecha: ${formatDate(date)}`, MARGIN_X, y);
   doc.text('Modelo: Post-Architecture · A = 2.94 · B = 0.91', MARGIN_X, y + 13);
@@ -97,8 +108,32 @@ export async function buildEstimateDoc(
     MARGIN_X,
     y + 4,
   );
+  y += 26;
+
+  // --- Costo (solo si el usuario definió un costo mensual) ---
+  if (hasCosto(meta)) {
+    const moneda = meta.moneda ?? '';
+    const costoTotal = calcularCosto(breakdown.PM, meta.costoMensual);
+    y = ensureSpace(doc, y, 46);
+    doc.setFont('helvetica', 'bold').setFontSize(11);
+    doc.text('5. Costo estimado', MARGIN_X, y);
+    y += 14;
+    doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(60);
+    doc.text(
+      `Costo = PM × costo mensual = ${breakdown.PM.toFixed(1)} × ${moneda} ${fmtMoney(meta.costoMensual)}`,
+      MARGIN_X,
+      y,
+    );
+    y += 16;
+    doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(0);
+    doc.text(`Costo total estimado: ${moneda} ${fmtMoney(costoTotal)}`, MARGIN_X, y);
+  }
 
   return doc;
+}
+
+function fmtMoney(n: number): string {
+  return n.toLocaleString('es', { maximumFractionDigits: 2 });
 }
 
 // ---------- render de fórmulas (KaTeX → imagen) ----------
@@ -224,10 +259,4 @@ function formatDate(d: Date): string {
   return Number.isNaN(d.getTime())
     ? '—'
     : d.toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
-}
-
-function fileStamp(d: Date): string {
-  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${safe.getFullYear()}${pad(safe.getMonth() + 1)}${pad(safe.getDate())}-${pad(safe.getHours())}${pad(safe.getMinutes())}`;
 }

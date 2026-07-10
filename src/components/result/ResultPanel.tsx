@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { CalendarClock, Calculator, FileDown, Gauge, Users, Wallet } from 'lucide-react';
 import { InlineMath } from 'react-katex';
 import {
@@ -6,17 +5,23 @@ import {
   estimateSchedule,
   type EstimateBreakdown,
 } from '../../cocomo-engine';
+import type { ExportMeta } from '../../services/exportMeta';
 import { MetricCard } from '../ui/MetricCard';
 import { ScheduleCostPanel } from './ScheduleCostPanel';
 
 // jsPDF es pesado; se carga bajo demanda al exportar (code-splitting).
-async function handleExport(breakdown: EstimateBreakdown) {
+async function handleExport(breakdown: EstimateBreakdown, meta: ExportMeta) {
   const { exportEstimatePdf } = await import('../../services/pdfExport');
-  await exportEstimatePdf(breakdown);
+  await exportEstimatePdf(breakdown, meta);
 }
 
 interface Props {
   breakdown: EstimateBreakdown | null;
+  projectName: string;
+  moneda: string;
+  onMonedaChange: (value: string) => void;
+  costoMensual: string;
+  onCostoMensualChange: (value: string) => void;
 }
 
 /** Formato compacto para la tarjeta de costo (el exacto va en el panel de costo). */
@@ -36,10 +41,14 @@ function formatCostoCompacto(moneda: string, costo: number): string {
  *    compactas neutras.
  * El costo vive aquí (estado local) porque no afecta al cálculo del modelo.
  */
-export function ResultPanel({ breakdown }: Props) {
-  const [costoMensual, setCostoMensual] = useState('');
-  const [moneda, setMoneda] = useState('S/');
-
+export function ResultPanel({
+  breakdown,
+  projectName,
+  moneda,
+  onMonedaChange,
+  costoMensual,
+  onCostoMensualChange,
+}: Props) {
   if (!breakdown) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center">
@@ -58,9 +67,18 @@ export function ResultPanel({ breakdown }: Props) {
   const costoNum = Number(costoMensual);
   const costoValido = costoMensual.trim() !== '' && Number.isFinite(costoNum) && costoNum > 0;
   const costoTotal = costoValido ? calcularCosto(breakdown.PM, costoNum) : null;
+  const exportMeta: ExportMeta = {
+    projectName,
+    ...(costoValido ? { costoMensual: costoNum, moneda } : {}),
+  };
 
   return (
     <div className="space-y-6">
+      {projectName && (
+        <p className="text-sm font-medium text-slate-600">
+          Proyecto: <span className="font-semibold text-slate-800">{projectName}</span>
+        </p>
+      )}
       {/* Nivel 1: métricas de decisión, cada una con su color e icono. */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MetricCard
@@ -109,9 +127,9 @@ export function ResultPanel({ breakdown }: Props) {
           breakdown={breakdown}
           schedule={schedule}
           moneda={moneda}
-          onMonedaChange={setMoneda}
+          onMonedaChange={onMonedaChange}
           costoMensual={costoMensual}
-          onCostoMensualChange={setCostoMensual}
+          onCostoMensualChange={onCostoMensualChange}
           costoTotal={costoTotal}
         />
       </div>
@@ -119,7 +137,7 @@ export function ResultPanel({ breakdown }: Props) {
       <div className="border-t border-slate-200 pt-5">
         <button
           type="button"
-          onClick={() => handleExport(breakdown)}
+          onClick={() => handleExport(breakdown, exportMeta)}
           className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
         >
           <FileDown className="h-4 w-4" aria-hidden="true" />
