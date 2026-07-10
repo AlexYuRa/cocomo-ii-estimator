@@ -1,53 +1,36 @@
-import { useState, type ReactNode } from 'react';
 import { BlockMath, InlineMath } from 'react-katex';
-import {
-  calcularCosto,
-  estimateSchedule,
-  type EstimateBreakdown,
-} from '../../cocomo-engine';
+import type { EstimateBreakdown, ScheduleBreakdown } from '../../cocomo-engine';
 import { GENERAL_FORMULAS, fLatex, tdevLatex } from '../../utils/latexFormulas';
 
-function Metric({ label, value, unit }: { label: ReactNode; value: string; unit?: string }) {
-  return (
-    <div className="rounded-md border border-slate-200 bg-white px-4 py-3">
-      <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-slate-500">
-        {label}
-      </div>
-      <div className="mt-1 font-mono text-2xl font-semibold text-slate-800">
-        {value}
-        {unit && <span className="ml-1 text-sm font-normal text-slate-500">{unit}</span>}
-      </div>
-    </div>
-  );
+interface Props {
+  breakdown: EstimateBreakdown;
+  schedule: ScheduleBreakdown;
+  moneda: string;
+  onMonedaChange: (value: string) => void;
+  costoMensual: string;
+  onCostoMensualChange: (value: string) => void;
+  /** Costo total ya calculado por el padre (null si la entrada no es válida). */
+  costoTotal: number | null;
 }
 
 /**
- * Panel de tiempo de desarrollo (TDEV) y costo.
- * TDEV se deriva del esfuerzo sin entradas nuevas; el costo usa el costo mensual
- * por desarrollador que ingresa el usuario (estado local, no toca el formulario
- * principal porque no afecta al cálculo del modelo).
+ * Detalle del cronograma (fórmulas F y TDEV con notación real) y entrada de
+ * costo. Componente CONTROLADO: el estado del costo vive en el padre para que
+ * la tarjeta de costo del resumen y este panel nunca se desincronicen.
  */
-export function ScheduleCostPanel({ breakdown }: { breakdown: EstimateBreakdown }) {
-  const schedule = estimateSchedule(breakdown);
-  const [costoMensual, setCostoMensual] = useState('');
-  const [moneda, setMoneda] = useState('S/');
-
+export function ScheduleCostPanel({
+  breakdown,
+  schedule,
+  moneda,
+  onMonedaChange,
+  costoMensual,
+  onCostoMensualChange,
+  costoTotal,
+}: Props) {
   const costoNum = Number(costoMensual);
-  const costoValido = costoMensual.trim() !== '' && Number.isFinite(costoNum) && costoNum > 0;
-  const costoTotal = costoValido ? calcularCosto(breakdown.PM, costoNum) : null;
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Metric
-          label={<><span>Tiempo (</span><InlineMath math="TDEV" /><span>)</span></>}
-          value={schedule.TDEV.toFixed(1)}
-          unit="meses"
-        />
-        <Metric label="Personal promedio" value={schedule.avgStaff.toFixed(1)} unit="pers" />
-        <Metric label={<InlineMath math="SCED\%" />} value={`${schedule.scedPercent}%`} />
-      </div>
-
+    <div className="space-y-4">
       {/* Fórmulas del cronograma con notación real */}
       <div className="space-y-3">
         <div className="space-y-2 rounded-md bg-slate-50 px-3 py-3">
@@ -83,7 +66,7 @@ export function ScheduleCostPanel({ breakdown }: { breakdown: EstimateBreakdown 
               id="moneda"
               type="text"
               value={moneda}
-              onChange={(e) => setMoneda(e.target.value)}
+              onChange={(e) => onMonedaChange(e.target.value)}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-600"
             />
           </div>
@@ -99,16 +82,16 @@ export function ScheduleCostPanel({ breakdown }: { breakdown: EstimateBreakdown 
               inputMode="decimal"
               placeholder="Ej. 5000"
               value={costoMensual}
-              onChange={(e) => setCostoMensual(e.target.value)}
+              onChange={(e) => onCostoMensualChange(e.target.value)}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-600"
             />
           </div>
         </div>
 
         {costoTotal !== null ? (
-          <div className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3">
+          <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
             <div className="text-xs uppercase tracking-wide text-slate-500">Costo total estimado</div>
-            <div className="mt-1 font-mono text-2xl font-semibold text-brand-800">
+            <div className="mt-1 font-mono text-2xl font-semibold text-blue-800">
               {moneda} {costoTotal.toLocaleString('es', { maximumFractionDigits: 2 })}
             </div>
             <div className="mt-1 font-mono text-xs text-slate-500">

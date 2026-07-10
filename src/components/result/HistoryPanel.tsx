@@ -1,3 +1,4 @@
+import { FileDown, History, Trash2 } from 'lucide-react';
 import { InlineMath } from 'react-katex';
 import { RATING_LABELS, type Rating } from '../../cocomo-engine';
 import type { EstimationRecord } from '../../services/historyStorage';
@@ -67,16 +68,18 @@ function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete:
             type="button"
             onClick={() => handleExportRecord(record)}
             aria-label="Exportar este registro a PDF"
-            className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
           >
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
             PDF
           </button>
           <button
             type="button"
             onClick={() => onDelete(record.id)}
             aria-label="Eliminar registro"
-            className="rounded border border-slate-200 px-2.5 py-1.5 text-xs text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300"
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300"
           >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Eliminar
           </button>
         </div>
@@ -109,9 +112,14 @@ function HistoryItem({ record, onDelete }: { record: EstimationRecord; onDelete:
 export function HistoryPanel({ records, onDelete, onClear }: Props) {
   if (records.length === 0) {
     return (
-      <p className="text-sm text-slate-500">
-        Aún no hay estimaciones guardadas. Cada cálculo se guarda automáticamente aquí.
-      </p>
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+          <History className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p className="max-w-sm text-sm text-slate-500">
+          Aún no hay estimaciones guardadas. Cada cálculo se guarda automáticamente aquí.
+        </p>
+      </div>
     );
   }
 

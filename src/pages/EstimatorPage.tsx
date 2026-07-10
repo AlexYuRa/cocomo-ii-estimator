@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Calculator, History, ListOrdered, RotateCcw, Sigma } from 'lucide-react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { InlineMath } from 'react-katex';
 import { EFFORT_MULTIPLIERS, SCALE_FACTORS } from '../cocomo-engine';
@@ -34,14 +35,19 @@ export function EstimatorPage() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-screen-2xl px-4 py-6">
-          <h1 className="text-2xl font-bold text-slate-900">Estimador COCOMO II</h1>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
-            <span>Modelo Post-Architecture ·</span>
-            <InlineMath math="PM = A \times Size^{E} \times EAF" />
-            <span>·</span>
-            <InlineMath math="A = 2.94,\ B = 0.91" />
-          </p>
+        <div className="mx-auto flex max-w-screen-2xl items-center gap-3 px-4 py-6">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white">
+            <Sigma className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Estimador COCOMO II</h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
+              <span>Modelo Post-Architecture ·</span>
+              <InlineMath math="PM = A \times Size^{E} \times EAF" />
+              <span>·</span>
+              <InlineMath math="A = 2.94,\ B = 0.91" />
+            </p>
+          </div>
         </div>
       </header>
 
@@ -92,15 +98,17 @@ export function EstimatorPage() {
               <div className="flex gap-3">
                 <button
                   type="submit"
-                  className="rounded-md bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 active:bg-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
+                  className="inline-flex items-center gap-2 rounded-md bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 active:bg-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2"
                 >
+                  <Calculator className="h-4 w-4" aria-hidden="true" />
                   Calcular esfuerzo
                 </button>
                 <button
                   type="button"
                   onClick={() => methods.reset(defaultFormValues as unknown as EstimatorFormValues)}
-                  className="rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+                  className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
                 >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Reiniciar
                 </button>
               </div>
@@ -118,7 +126,7 @@ export function EstimatorPage() {
         {/* A todo el ancho: el cálculo paso a paso (con sus gráficos) */}
         {breakdown && (
           <div className="mt-6">
-            <SectionCard title="Cálculo paso a paso">
+            <SectionCard icon={ListOrdered} title="Cálculo paso a paso">
               <StepByStepBreakdown breakdown={breakdown} />
             </SectionCard>
           </div>
@@ -126,7 +134,7 @@ export function EstimatorPage() {
 
         {/* A todo el ancho: historial */}
         <div className="mt-6">
-          <SectionCard title="Historial de estimaciones">
+          <SectionCard icon={History} title="Historial de estimaciones">
             <HistoryPanel
               records={history.records}
               onDelete={history.remove}

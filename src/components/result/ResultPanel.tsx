@@ -1,6 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { CalendarClock, Calculator, FileDown, Gauge, Users, Wallet } from 'lucide-react';
 import { InlineMath } from 'react-katex';
-import type { EstimateBreakdown } from '../../cocomo-engine';
+import {
+  calcularCosto,
+  estimateSchedule,
+  type EstimateBreakdown,
+} from '../../cocomo-engine';
+import { MetricCard } from '../ui/MetricCard';
 import { ScheduleCostPanel } from './ScheduleCostPanel';
 
 // jsPDF es pesado; se carga bajo demanda al exportar (code-splitting).
@@ -13,73 +19,110 @@ interface Props {
   breakdown: EstimateBreakdown | null;
 }
 
-function Metric({
-  label,
-  value,
-  unit,
-  highlight = false,
-}: {
-  label: ReactNode;
-  value: string;
-  unit?: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-md border px-4 py-3 ${
-        highlight ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'
-      }`}
-    >
-      <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-slate-500">
-        {label}
-      </div>
-      <div
-        className={`mt-1.5 font-mono text-2xl font-semibold leading-none ${
-          highlight ? 'text-brand-800' : 'text-slate-800'
-        }`}
-      >
-        {value}
-      </div>
-      {unit && <div className="mt-1 text-xs text-slate-500">{unit}</div>}
-    </div>
-  );
+/** Formato compacto para la tarjeta de costo (el exacto va en el panel de costo). */
+function formatCostoCompacto(moneda: string, costo: number): string {
+  const num = costo.toLocaleString('es', {
+    notation: costo >= 1_000_000 ? 'compact' : 'standard',
+    maximumFractionDigits: costo >= 1_000_000 ? 2 : 0,
+  });
+  return `${moneda} ${num}`;
 }
 
-/** Resumen del resultado: métricas principales + tiempo/costo + exportar. */
+/**
+ * Resumen del resultado. Jerarquía en dos niveles:
+ * 1) las 4 métricas de decisión (esfuerzo, duración, equipo, costo), cada una
+ *    con su color e icono propios;
+ * 2) los valores intermedios del modelo (E, ΣSF, EAF, SCED%) en tarjetas
+ *    compactas neutras.
+ * El costo vive aquí (estado local) porque no afecta al cálculo del modelo.
+ */
 export function ResultPanel({ breakdown }: Props) {
+  const [costoMensual, setCostoMensual] = useState('');
+  const [moneda, setMoneda] = useState('S/');
+
   if (!breakdown) {
     return (
-      <p className="text-sm text-slate-500">
-        Completa el formulario y presiona <strong>Calcular</strong> para ver el resultado.
-      </p>
+      <div className="flex flex-col items-center gap-3 py-8 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+          <Calculator className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p className="max-w-xs text-sm text-slate-500">
+          Completa el formulario y presiona <strong>Calcular</strong> para ver el esfuerzo,
+          la duración, el equipo y el costo estimados.
+        </p>
+      </div>
     );
   }
 
+  const schedule = estimateSchedule(breakdown);
+  const costoNum = Number(costoMensual);
+  const costoValido = costoMensual.trim() !== '' && Number.isFinite(costoNum) && costoNum > 0;
+  const costoTotal = costoValido ? calcularCosto(breakdown.PM, costoNum) : null;
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Metric
+      {/* Nivel 1: métricas de decisión, cada una con su color e icono. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <MetricCard
           label={<><span>Esfuerzo (</span><InlineMath math="PM" /><span>)</span></>}
           value={breakdown.PM.toFixed(1)}
           unit="pers-mes"
-          highlight
+          icon={Gauge}
+          tone="effort"
         />
-        <Metric label={<><span>Exponente</span><InlineMath math="E" /></>} value={breakdown.E.toFixed(4)} />
-        <Metric label={<InlineMath math="\Sigma SF" />} value={breakdown.sumaSF.toFixed(2)} />
-        <Metric label={<InlineMath math="EAF" />} value={breakdown.EAF.toFixed(4)} />
+        <MetricCard
+          label={<><span>Duración (</span><InlineMath math="TDEV" /><span>)</span></>}
+          value={schedule.TDEV.toFixed(1)}
+          unit="meses"
+          icon={CalendarClock}
+          tone="duration"
+        />
+        <MetricCard
+          label="Equipo promedio"
+          value={schedule.avgStaff.toFixed(1)}
+          unit="personas"
+          icon={Users}
+          tone="team"
+        />
+        <MetricCard
+          label="Costo estimado"
+          value={costoTotal !== null ? formatCostoCompacto(moneda, costoTotal) : '—'}
+          hint={costoTotal === null ? 'Ingresa el costo mensual más abajo.' : undefined}
+          icon={Wallet}
+          tone="cost"
+        />
+      </div>
+
+      {/* Nivel 2: valores intermedios del modelo. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <MetricCard size="sm" label={<><span>Exponente</span><InlineMath math="E" /></>} value={breakdown.E.toFixed(4)} />
+        <MetricCard size="sm" label={<InlineMath math="\Sigma SF" />} value={breakdown.sumaSF.toFixed(2)} />
+        <MetricCard size="sm" label={<InlineMath math="EAF" />} value={breakdown.EAF.toFixed(4)} />
+        <MetricCard size="sm" label={<InlineMath math="SCED\%" />} value={`${schedule.scedPercent}%`} />
       </div>
 
       <div className="border-t border-slate-200 pt-5">
-        <h3 className="mb-4 text-sm font-semibold text-slate-700">Tiempo de desarrollo y costo</h3>
-        <ScheduleCostPanel breakdown={breakdown} />
+        <h3 className="mb-4 text-sm font-semibold text-slate-700">
+          Cronograma y costo en detalle
+        </h3>
+        <ScheduleCostPanel
+          breakdown={breakdown}
+          schedule={schedule}
+          moneda={moneda}
+          onMonedaChange={setMoneda}
+          costoMensual={costoMensual}
+          onCostoMensualChange={setCostoMensual}
+          costoTotal={costoTotal}
+        />
       </div>
 
       <div className="border-t border-slate-200 pt-5">
         <button
           type="button"
           onClick={() => handleExport(breakdown)}
-          className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+          className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
         >
+          <FileDown className="h-4 w-4" aria-hidden="true" />
           Exportar PDF
         </button>
       </div>

@@ -13,3 +13,15 @@ export const EFFORT_COLORS = {
   decrease: '#16a34a', // verde: reduce el esfuerzo (< 1)
   neutral: '#94a3b8', // slate: neutro (= 1)
 } as const;
+
+/**
+ * Color propio de cada métrica principal, estable en toda la app.
+ * Espejo (para SVG/canvas) de los tonos de MetricCard: esfuerzo usa la marca;
+ * duración/equipo/costo usan teal-600, violet-600 y blue-600 de Tailwind.
+ */
+export const METRIC_COLORS = {
+  effort: BRAND,
+  duration: '#0d9488',
+  team: '#7c3aed',
+  cost: '#2563eb',
+} as const;
