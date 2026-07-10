@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Marca: sigma (suma de factores de escala) sobre el terracota de la app. -->
+  <rect width="32" height="32" rx="7" fill="#a15226"/>
+  <path d="M9.5 8h13v4h-2.6l-.4-1.6H14l5.6 5.6-5.6 5.6h5.5l.4-1.6h2.6v4h-13v-2.2l6-5.8-6-5.8z" fill="#fff"/>
+</svg>

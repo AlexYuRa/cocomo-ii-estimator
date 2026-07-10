@@ -4,6 +4,10 @@ dist-ssr
 *.local
 .vite
 
+# Artefactos de build
+*.tsbuildinfo
+vite.config.ts.timestamp-*.mjs
+
 # Logs
 npm-debug.log*
 logs
