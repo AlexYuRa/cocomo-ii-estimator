@@ -1,7 +1,15 @@
+import { Suspense, lazy } from 'react';
 import { FileDown, History, Trash2 } from 'lucide-react';
 import { InlineMath } from 'react-katex';
 import { RATING_LABELS, type Rating } from '../../cocomo-engine';
 import type { EstimationRecord } from '../../services/historyStorage';
+
+// Recharts es pesado: el gráfico de comparación se carga de forma diferida.
+const HistoryComparisonChart = lazy(() =>
+  import('../charts/HistoryComparisonChart').then((m) => ({
+    default: m.HistoryComparisonChart,
+  })),
+);
 
 // jsPDF se carga bajo demanda al exportar (code-splitting).
 async function handleExportRecord(record: EstimationRecord) {
@@ -125,6 +133,28 @@ export function HistoryPanel({ records, onDelete, onClear }: Props) {
 
   return (
     <div className="space-y-3">
+      {/* Comparación PM/TDEV: solo tiene sentido con 2+ estimaciones. */}
+      {records.length >= 2 && (
+        <div className="rounded-md border border-slate-200 bg-white p-3">
+          <h3 className="mb-1 text-sm font-semibold text-slate-700">
+            Comparación de estimaciones
+          </h3>
+          <p className="mb-2 text-xs text-slate-500">
+            Últimas {Math.min(records.length, 8)} estimaciones en orden cronológico. Cada
+            serie usa su propio eje (izquierda: pers-mes; derecha: meses).
+          </p>
+          <Suspense
+            fallback={
+              <div className="flex h-[280px] items-center justify-center rounded-md bg-slate-100 text-xs text-slate-500">
+                Cargando gráfico…
+              </div>
+            }
+          >
+            <HistoryComparisonChart records={records} />
+          </Suspense>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <span className="text-sm text-slate-500">
           {records.length} {records.length === 1 ? 'estimación guardada' : 'estimaciones guardadas'}

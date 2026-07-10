@@ -18,6 +18,9 @@ const ScaleFactorsChart = lazy(() =>
 const EffortMultipliersChart = lazy(() =>
   import('../charts/EffortMultipliersChart').then((m) => ({ default: m.EffortMultipliersChart })),
 );
+const EffortCurveChart = lazy(() =>
+  import('../charts/EffortCurveChart').then((m) => ({ default: m.EffortCurveChart })),
+);
 
 interface Props {
   breakdown: EstimateBreakdown;
@@ -163,11 +166,37 @@ export function StepByStepBreakdown({ breakdown }: Props) {
         substituted={eafLatex(breakdown)}
       />
 
-      <FormulaStep
-        label="5. Esfuerzo final (PM)"
-        general={GENERAL_FORMULAS.PM}
-        substituted={pmLatex(breakdown)}
-      />
+      {/* Paso 5: esfuerzo final — fórmula + curva PM vs tamaño lado a lado */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <FormulaStep
+          label="5. Esfuerzo final (PM)"
+          general={GENERAL_FORMULAS.PM}
+          substituted={pmLatex(breakdown)}
+        />
+        <div className="rounded-md border border-slate-200 bg-white p-3">
+          <h3 className="mb-1 text-sm font-semibold text-slate-700">
+            Esfuerzo vs. tamaño (con tus <InlineMath math="E" /> y <InlineMath math="EAF" />)
+          </h3>
+          <p className="mb-2 text-xs text-slate-500">
+            {breakdown.E > 1 ? (
+              <>
+                Con <InlineMath math={`E = ${breakdown.E.toFixed(4)} > 1`} /> hay{' '}
+                <strong>deseconomía de escala</strong>: duplicar el tamaño más que duplica
+                el esfuerzo.
+              </>
+            ) : (
+              <>
+                Con <InlineMath math={`E = ${breakdown.E.toFixed(4)} \\le 1`} /> hay{' '}
+                <strong>economía de escala</strong>: el esfuerzo crece más lento que el
+                tamaño.
+              </>
+            )}
+          </p>
+          <Suspense fallback={<ChartFallback height={260} />}>
+            <EffortCurveChart breakdown={breakdown} />
+          </Suspense>
+        </div>
+      </div>
     </div>
   );
 }

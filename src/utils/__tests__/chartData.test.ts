@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  effortCurveData,
   effortMultiplierChartData,
   effortMultipliersByImpact,
   emEffect,
+  historyComparisonData,
   scaleFactorChartData,
 } from '../chartData';
+import { buildRecord } from '../../services/historyStorage';
 import { estimate } from '../../cocomo-engine';
 import { EFFORT_MULTIPLIERS } from '../../cocomo-engine/constants/effortMultipliers';
 import { SCALE_FACTORS } from '../../cocomo-engine/constants/scaleFactors';
@@ -76,5 +79,55 @@ describe('effortMultiplierChartData', () => {
     for (let i = 1; i < data.length; i++) {
       expect(data[i - 1].value).toBeGreaterThanOrEqual(data[i].value);
     }
+  });
+});
+
+describe('effortCurveData', () => {
+  it('incluye el punto exacto del proyecto y es monótona creciente', () => {
+    const b = estimate({ ksloc: 100, scaleFactors: sf('VL'), effortMultipliers: em({}) });
+    const data = effortCurveData(b);
+    const current = data.find((p) => p.ksloc === b.ksloc);
+    expect(current).toBeDefined();
+    expect(current!.pm).toBeCloseTo(b.PM, 10); // mismo PM que el desglose
+    for (let i = 1; i < data.length; i++) {
+      expect(data[i].pm).toBeGreaterThan(data[i - 1].pm); // PM crece con el tamaño
+    }
+    // el rango llega hasta ~2× el tamaño del proyecto
+    expect(data[data.length - 1].ksloc).toBeCloseTo(b.ksloc * 2, 8);
+  });
+
+  it('con E > 1 duplicar el tamaño más que duplica el esfuerzo (deseconomía)', () => {
+    const b = estimate({ ksloc: 100, scaleFactors: sf('VL'), effortMultipliers: em({}) });
+    expect(b.E).toBeGreaterThan(1);
+    const data = effortCurveData(b);
+    const atSize = data.find((p) => p.ksloc === b.ksloc)!;
+    const atDouble = data[data.length - 1];
+    expect(atDouble.pm).toBeGreaterThan(2 * atSize.pm);
+  });
+});
+
+describe('historyComparisonData', () => {
+  const breakdownDe = (ksloc: number) =>
+    estimate({ ksloc, scaleFactors: sf('N'), effortMultipliers: em({}) });
+
+  it('reconstruye PM y TDEV por registro y devuelve orden cronológico', () => {
+    // El historial guarda el más reciente primero.
+    const records = [
+      buildRecord(breakdownDe(200), { id: 'b', createdAt: '2026-07-02T10:00:00Z' }),
+      buildRecord(breakdownDe(100), { id: 'a', createdAt: '2026-07-01T10:00:00Z' }),
+    ];
+    const data = historyComparisonData(records);
+    expect(data.map((d) => d.id)).toEqual(['a', 'b']); // cronológico
+    expect(data[0].PM).toBeCloseTo(breakdownDe(100).PM, 1);
+    expect(data[1].PM).toBeGreaterThan(data[0].PM);
+    expect(data.every((d) => d.TDEV > 0)).toBe(true);
+    expect(data[0].name).toContain('100 KSLOC');
+  });
+
+  it('limita a las últimas `limit` estimaciones', () => {
+    const records = Array.from({ length: 12 }, (_, i) =>
+      buildRecord(breakdownDe(10 + i), { id: `r${i}`, createdAt: '2026-07-01T10:00:00Z' }),
+    );
+    expect(historyComparisonData(records, 8)).toHaveLength(8);
   });
 });
