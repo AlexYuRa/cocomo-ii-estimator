@@ -8,11 +8,22 @@ import {
   type FactorLine,
 } from '../cocomo-engine';
 import { GENERAL_FORMULAS, eLatex, fLatex, pmLatex, tdevLatex } from '../utils/latexFormulas';
+import { effortMultipliersByImpact } from '../utils/chartData';
 import { exportFileName, hasCosto, resolveDate, type ExportMeta } from './exportMeta';
 import type { EstimationRecord } from './historyStorage';
 
 const MARGIN_X = 40;
 const PAGE_BOTTOM = 40;
+
+/** Colores RGB de los gráficos del PDF (mismos que la UI: theme/colors.ts). */
+const CHART_RGB = {
+  brand: [161, 82, 38],
+  increase: [220, 38, 38],
+  decrease: [22, 163, 74],
+  neutral: [148, 163, 184],
+} as const;
+
+type Rgb = readonly [number, number, number];
 
 /**
  * Genera y descarga un PDF. Las TABLAS van como texto nativo (seleccionable);
@@ -78,13 +89,30 @@ export async function buildEstimateDoc(
   doc.text(`1. Tamaño:  KSLOC = ${breakdown.ksloc}`, MARGIN_X, y);
   y += 14;
 
-  // --- Factores de Escala: tabla nativa + fórmulas (imagen) ---
+  // --- Factores de Escala: tabla nativa + gráfico + fórmulas (imagen) ---
   y = factorTable(doc, '2. Factores de Escala', breakdown.scaleFactorLines, y);
+  y = drawBars(
+    doc,
+    'Valores de los Factores de Escala',
+    breakdown.scaleFactorLines.map((l) => ({ label: l.key, value: l.value, color: CHART_RGB.brand })),
+    y,
+  );
   y = await addFormula(doc, `${GENERAL_FORMULAS.sumaSF} = ${breakdown.sumaSF.toFixed(2)}`, y, maxWidth);
   y = await addFormula(doc, eLatex(breakdown), y, maxWidth);
 
-  // --- Multiplicadores de Esfuerzo: tabla nativa + fórmula (imagen) ---
+  // --- Multiplicadores de Esfuerzo: tabla nativa + gráfico + fórmula (imagen) ---
   y = factorTable(doc, '3. Multiplicadores de Esfuerzo', breakdown.effortMultiplierLines, y + 6);
+  y = drawBars(
+    doc,
+    'Multiplicadores por impacto (rojo: aumenta el esfuerzo; verde: lo reduce; gris: neutro)',
+    effortMultipliersByImpact(breakdown).map((d) => ({
+      label: d.key,
+      value: d.value,
+      color: CHART_RGB[d.effect],
+    })),
+    y,
+    { reference: 1 },
+  );
   y = await addFormula(doc, `${GENERAL_FORMULAS.EAF} = ${breakdown.EAF.toFixed(4)}`, y, maxWidth);
 
   // --- Resultado de esfuerzo ---
@@ -209,6 +237,55 @@ async function addFormula(doc: jsPDF, latex: string, y: number, maxWidth: number
   y = ensureSpace(doc, y, heightPt + 6);
   doc.addImage(img.dataUrl, 'PNG', MARGIN_X, y, widthPt, heightPt);
   return y + heightPt + 8;
+}
+
+// ---------- gráficos nativos (primitivas jsPDF, sin DOM) ----------
+
+/**
+ * Gráfico de barras horizontales dibujado con rectángulos de jsPDF: no depende
+ * del DOM ni de rasterizar la UI, así el PDF es reproducible también en tests.
+ * `reference` dibuja una línea vertical punteada (p. ej. Nominal = 1).
+ */
+function drawBars(
+  doc: jsPDF,
+  title: string,
+  data: Array<{ label: string; value: number; color: Rgb }>,
+  startY: number,
+  opts: { reference?: number } = {},
+): number {
+  const rowH = 11;
+  const labelW = 40;
+  const valueW = 34;
+  const chartW = doc.internal.pageSize.getWidth() - 2 * MARGIN_X - labelW - valueW;
+  const totalH = 14 + data.length * rowH + 6;
+  let y = ensureSpace(doc, startY, totalH);
+
+  doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(0);
+  doc.text(title, MARGIN_X, y);
+  y += 10;
+
+  const maxValue = Math.max(...data.map((d) => d.value), opts.reference ?? 0) * 1.15;
+  const chartTop = y;
+  for (const d of data) {
+    const barW = Math.max((d.value / maxValue) * chartW, 0.5);
+    doc.setFont('courier', 'normal').setFontSize(7).setTextColor(60);
+    doc.text(d.label, MARGIN_X, y + 6);
+    doc.setFillColor(d.color[0], d.color[1], d.color[2]);
+    doc.rect(MARGIN_X + labelW, y, barW, rowH - 3.5, 'F');
+    doc.setTextColor(30);
+    doc.text(d.value.toFixed(2), MARGIN_X + labelW + barW + 3, y + 6);
+    y += rowH;
+  }
+
+  if (opts.reference !== undefined) {
+    const x = MARGIN_X + labelW + (opts.reference / maxValue) * chartW;
+    doc.setDrawColor(100);
+    doc.setLineDashPattern([2, 2], 0);
+    doc.line(x, chartTop - 2, x, y - 2);
+    doc.setLineDashPattern([], 0);
+  }
+
+  return y + 8;
 }
 
 // ---------- helpers de maquetación ----------

@@ -1,4 +1,13 @@
-import { CalendarClock, Calculator, FileDown, Gauge, Users, Wallet } from 'lucide-react';
+import {
+  CalendarClock,
+  Calculator,
+  FileDown,
+  FileSpreadsheet,
+  FileText,
+  Gauge,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { InlineMath } from 'react-katex';
 import {
   calcularCosto,
@@ -9,10 +18,20 @@ import type { ExportMeta } from '../../services/exportMeta';
 import { MetricCard } from '../ui/MetricCard';
 import { ScheduleCostPanel } from './ScheduleCostPanel';
 
-// jsPDF es pesado; se carga bajo demanda al exportar (code-splitting).
-async function handleExport(breakdown: EstimateBreakdown, meta: ExportMeta) {
-  const { exportEstimatePdf } = await import('../../services/pdfExport');
-  await exportEstimatePdf(breakdown, meta);
+type ExportFormat = 'pdf' | 'xlsx' | 'csv';
+
+// Los exportadores son pesados (jsPDF, ExcelJS); se cargan bajo demanda.
+async function handleExport(format: ExportFormat, breakdown: EstimateBreakdown, meta: ExportMeta) {
+  if (format === 'pdf') {
+    const { exportEstimatePdf } = await import('../../services/pdfExport');
+    await exportEstimatePdf(breakdown, meta);
+  } else if (format === 'xlsx') {
+    const { exportEstimateXlsx } = await import('../../services/xlsxExport');
+    await exportEstimateXlsx(breakdown, meta);
+  } else {
+    const { exportEstimateCsv } = await import('../../services/csvExport');
+    exportEstimateCsv(breakdown, meta);
+  }
 }
 
 interface Props {
@@ -22,6 +41,28 @@ interface Props {
   onMonedaChange: (value: string) => void;
   costoMensual: string;
   onCostoMensualChange: (value: string) => void;
+}
+
+function ExportButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: typeof FileDown;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Exportar a ${label}`}
+      className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </button>
+  );
 }
 
 /** Formato compacto para la tarjeta de costo (el exacto va en el panel de costo). */
@@ -135,14 +176,24 @@ export function ResultPanel({
       </div>
 
       <div className="border-t border-slate-200 pt-5">
-        <button
-          type="button"
-          onClick={() => handleExport(breakdown, exportMeta)}
-          className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
-        >
-          <FileDown className="h-4 w-4" aria-hidden="true" />
-          Exportar PDF
-        </button>
+        <h3 className="mb-3 text-sm font-semibold text-slate-700">Exportar reporte</h3>
+        <div className="flex flex-wrap gap-2">
+          <ExportButton
+            icon={FileDown}
+            label="PDF"
+            onClick={() => handleExport('pdf', breakdown, exportMeta)}
+          />
+          <ExportButton
+            icon={FileSpreadsheet}
+            label="Excel"
+            onClick={() => handleExport('xlsx', breakdown, exportMeta)}
+          />
+          <ExportButton
+            icon={FileText}
+            label="CSV"
+            onClick={() => handleExport('csv', breakdown, exportMeta)}
+          />
+        </div>
       </div>
     </div>
   );
