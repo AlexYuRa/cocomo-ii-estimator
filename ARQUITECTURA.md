@@ -15,10 +15,11 @@
 6. [Pipeline del cálculo COCOMO II](#6-pipeline-del-cálculo-cocomo-ii)
 7. [Diagrama de secuencia del cálculo](#7-diagrama-de-secuencia-del-cálculo)
 8. [Flujo de datos](#8-flujo-de-datos)
-9. [Máquina de estados de la interfaz](#9-máquina-de-estados-de-la-interfaz)
-10. [Ciclo de vida de una estimación](#10-ciclo-de-vida-de-una-estimación)
-11. [Flujo de exportación](#11-flujo-de-exportación)
-12. [Decisiones de arquitectura (ADR resumidas)](#12-decisiones-de-arquitectura-adr-resumidas)
+9. [Diseño lógico de la interfaz](#9-diseño-lógico-de-la-interfaz)
+10. [Máquina de estados de la interfaz](#10-máquina-de-estados-de-la-interfaz)
+11. [Ciclo de vida de una estimación](#11-ciclo-de-vida-de-una-estimación)
+12. [Flujo de exportación](#12-flujo-de-exportación)
+13. [Decisiones de arquitectura (ADR resumidas)](#13-decisiones-de-arquitectura-adr-resumidas)
 
 ---
 
@@ -400,7 +401,75 @@ flowchart LR
     histo -. "recargar estimación" .-> u1
 ```
 
-## 9. Máquina de estados de la interfaz
+## 9. Diseño lógico de la interfaz
+
+Estructura de la pantalla única (`EstimatorPage`): zonas, contenido de cada una y las
+interacciones que las conectan. En escritorio (≥1024 px) la zona principal es de dos
+columnas con el resultado *sticky*; en móvil todo colapsa a una columna en el orden
+1 → 2 → 3 → 4. Cada métrica principal tiene color e icono propios (esfuerzo =
+terracota, duración = teal, equipo = violeta, costo = azul).
+
+```mermaid
+flowchart TB
+    subgraph pantalla["EstimatorPage — pantalla única (sin router)"]
+        direction TB
+
+        header["ENCABEZADO<br/>Marca Σ · título · fórmula del modelo (KaTeX)"]
+
+        subgraph principal["ZONA PRINCIPAL — 2 columnas en escritorio, 1 en móvil"]
+            direction LR
+            subgraph formulario["Columna izquierda — Formulario"]
+                direction TB
+                p1["Paso 1 · Datos del proyecto<br/>nombre (opcional) + KSLOC"]
+                p2["Paso 2 · Factores de Escala<br/>5 selects dinámicos con tooltip"]
+                p3["Paso 3 · Multiplicadores de Esfuerzo<br/>17 selects dinámicos con tooltip"]
+                acciones["Acciones<br/>Calcular esfuerzo · Reiniciar"]
+                p1 --> p2 --> p3 --> acciones
+            end
+
+            subgraph resultado["Columna derecha — Paso 4 · Resultado (sticky)"]
+                direction TB
+                tarjetas["4 tarjetas de métrica con color e icono<br/>PM · TDEV · Equipo · Costo"]
+                intermedias["Métricas intermedias del modelo<br/>E · ΣSF · EAF · SCED%"]
+                detalle["Cronograma y costo en detalle<br/>fórmulas F y TDEV + entrada de costo"]
+                exportar["Exportar reporte<br/>PDF · Excel · CSV"]
+                tarjetas --> intermedias --> detalle --> exportar
+            end
+        end
+
+        subgraph pasoapaso["CÁLCULO PASO A PASO — ancho completo (visible tras calcular)"]
+            direction TB
+            fpasos["Fórmulas generales + sustitución numérica (KaTeX)"]
+            gsf["Gráfico: distribución de los 5 SF"]
+            gem["Gráfico: 17 EM por impacto (verde/rojo/gris)"]
+            gcurva["Gráfico: curva PM vs. tamaño (punto del proyecto)"]
+        end
+
+        subgraph historial["HISTORIAL DE ESTIMACIONES — ancho completo"]
+            direction TB
+            gcomp["Gráfico de comparación PM/TDEV (con 2+ registros)"]
+            lista["Lista de registros: nombre · fecha · PM<br/>acciones: Cargar · PDF · Eliminar (confirmación)"]
+        end
+
+        header --> principal --> pasoapaso --> historial
+    end
+
+    acciones -- "Calcular (válido)" --> tarjetas
+    acciones -. "guarda registro" .-> lista
+    lista -- "Cargar: repuebla los 23 campos<br/>y recalcula" --> p1
+
+    style resultado fill:#fdf3ec,stroke:#a15226,stroke-width:2px
+```
+
+Reglas de visibilidad que definen el diseño:
+
+- El **resultado** muestra un estado vacío (icono + instrucción) hasta el primer cálculo;
+  el **paso a paso** solo existe tras un cálculo válido.
+- La tarjeta de **costo** muestra "—" hasta que el usuario ingresa el costo mensual.
+- El **gráfico de comparación** del historial aparece únicamente con 2 o más registros.
+- Las acciones destructivas del historial usan **confirmación en dos clics** (sin modal).
+
+## 10. Máquina de estados de la interfaz
 
 Estados por los que pasa la página durante una sesión de uso.
 
@@ -428,7 +497,7 @@ stateDiagram-v2
     end note
 ```
 
-## 10. Ciclo de vida de una estimación
+## 11. Ciclo de vida de una estimación
 
 Desde que se calcula hasta que se elimina, incluyendo la persistencia.
 
@@ -447,7 +516,7 @@ La clave de almacenamiento está **versionada** (`:v1`): si el formato del regis
 se migra a `:v2` sin corromper datos antiguos. Ante datos corruptos o `localStorage`
 inaccesible (modo privado), el servicio degrada a lista vacía en lugar de lanzar.
 
-## 11. Flujo de exportación
+## 12. Flujo de exportación
 
 La exportación es **asíncrona y con carga diferida**: las librerías pesadas (jsPDF,
 html2canvas, ExcelJS) no entran al bundle inicial; se descargan la primera vez que el
@@ -486,7 +555,7 @@ Las fórmulas del PDF se rasterizan porque las fuentes de jsPDF **no contienen**
 glifos matemáticos (Σ, ∏, superíndices); las tablas sí van como texto nativo para que el
 documento sea seleccionable y ligero.
 
-## 12. Decisiones de arquitectura (ADR resumidas)
+## 13. Decisiones de arquitectura (ADR resumidas)
 
 | # | Decisión | Motivo | Consecuencia |
 |---|----------|--------|--------------|

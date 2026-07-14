@@ -48,11 +48,19 @@ src/
     estimate.ts             #   orquestador → EstimateBreakdown
     index.ts                #   API pública del motor
     __tests__/              #   pruebas Vitest (incluye el caso de aceptación)
-  schemas/                  # ADAPTADOR — validación Zod del formulario
-  hooks/                    #   useCocomoEstimate (único puente UI ↔ motor)
-  components/               # UI — form/ y result/ (solo pintan, no calculan)
+  schemas/                  # ADAPTADOR — validación Zod (tipos z.input / z.output)
+  hooks/                    #   useCocomoEstimate y useEstimationHistory
+  services/                 # E/S del navegador: historial (localStorage),
+                            #   exportadores PDF / Excel / CSV, ExportMeta
+  utils/                    #   latexFormulas (KaTeX) y chartData (datos de gráficos)
+  theme/                    #   colores de marca y de métricas para SVG/canvas
+  components/               # UI — form/, result/, charts/ y ui/ (solo pintan)
   pages/                    #   EstimatorPage
 ```
+
+> La documentación completa de arquitectura, con diagramas Mermaid (capas,
+> pipeline del cálculo, secuencias, modelo de dominio, estados de la UI, ADRs),
+> está en [ARQUITECTURA.md](ARQUITECTURA.md).
 
 Principios aplicados:
 
@@ -102,16 +110,27 @@ Costo = PM × costo mensual por desarrollador
 ## Stack
 
 React + Vite + TypeScript · TailwindCSS · React Hook Form + Zod · Vitest ·
-KaTeX (fórmulas) · Recharts (gráficos) · jsPDF (export). Despliegue objetivo: Vercel.
+KaTeX (fórmulas) · Recharts (gráficos) · Lucide (iconos) · jsPDF + ExcelJS (export).
+Despliegue objetivo: Vercel.
 **Cliente puro: sin backend ni base de datos.** El historial vive en `localStorage`.
 
-## Fase 2 (completada)
+## Funcionalidades
 
-- **Historial** de estimaciones en `localStorage` (ver y eliminar registros).
-- **Exportar a PDF**: tablas como texto nativo y fórmulas en notación real
-  (KaTeX rasterizado a imagen, porque jsPDF no soporta LaTeX); incluye TDEV y fecha.
-- **Gráficos** con Recharts: distribución de los SF y comparación de los EM.
-- **Tiempo (TDEV)** y **costo** (PM × costo mensual por desarrollador).
+- **Estimación completa**: PM, TDEV, personal promedio y costo, con **cálculo paso
+  a paso** en notación matemática real (KaTeX).
+- **Identidad visual por métrica**: esfuerzo (terracota), duración (teal),
+  equipo (violeta) y costo (azul), consistente en tarjetas, gráficos y reportes.
+- **Gráficos** (Recharts, carga diferida): distribución de los SF, los 17 EM por
+  impacto (rojo aumenta / verde reduce / gris neutro), **curva PM vs. tamaño**
+  (visualiza la deseconomía de escala del exponente E) y **comparación de
+  estimaciones del historial** (PM y TDEV, ejes independientes).
+- **Historial** en `localStorage`: nombre de proyecto, **recargar** una estimación
+  al formulario, exportar cada registro y eliminación con confirmación en dos clics.
+- **Exportación profesional**: **PDF** (tablas nativas, fórmulas KaTeX nítidas y
+  gráficos de barras dibujados con primitivas jsPDF), **Excel** (4 hojas con
+  formatos) y **CSV** (BOM UTF-8, separador `;` para Excel en español).
+- **Robustez**: Error Boundary global, validación Zod en el borde y motor que
+  rechaza niveles fuera de la tabla oficial de cada driver.
 
-Las dependencias pesadas (jsPDF, Recharts) se cargan de forma diferida (`import()`
-dinámico / `React.lazy`) para no penalizar la carga inicial.
+Las dependencias pesadas (jsPDF, ExcelJS, Recharts) se cargan de forma diferida
+(`import()` dinámico / `React.lazy`) para no penalizar la carga inicial.

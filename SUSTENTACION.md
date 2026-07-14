@@ -10,9 +10,9 @@
 > "Construí una aplicación web que estima el esfuerzo de desarrollo de software con
 > el modelo **COCOMO II Post-Architecture**. No es una calculadora de un solo archivo:
 > el motor matemático está **separado de la interfaz**, es **TypeScript puro**, está
-> **cubierto por 42 pruebas** y **valida contra el ejemplo oficial del modelo**. Además
+> **cubierto por 60 pruebas** y **valida contra el ejemplo oficial del modelo**. Además
 > muestra el **cálculo paso a paso** con notación matemática real, guarda historial,
-> exporta a PDF, grafica los factores y estima tiempo y costo."
+> exporta a PDF, Excel y CSV, grafica los factores y estima tiempo y costo."
 
 ---
 
@@ -71,7 +71,7 @@ sus opciones desde su propia tabla.
    las mismas entradas → trivial de probar y de explicar.
 3. **La UI no calcula.** El motor devuelve un objeto `EstimateBreakdown` ya desglosado;
    el componente solo lo renderiza. *Si borro la carpeta `components/`, el motor y sus
-   42 pruebas siguen pasando.*
+   22 pruebas de dominio siguen pasando.*
 
 **Reutilizable:** el mismo `cocomo-engine` podría usarse en un CLI o en un backend sin
 reescribir una línea de matemática.
@@ -91,7 +91,7 @@ flowchart TD
     Result --> Sched[TDEV + Costo<br/>estimateSchedule]:::ui
     Result --> Charts[Gráficos<br/>Recharts]:::ui
     Hook --> Hist[(localStorage<br/>historial)]:::adapter
-    Result -. exportar .-> PDF[[jsPDF]]:::adapter
+    Result -. exportar .-> PDF[[PDF · Excel · CSV<br/>jsPDF / ExcelJS]]:::adapter
 
     classDef domain fill:#1e293b,color:#fff,stroke:#0f172a;
     classDef adapter fill:#e2e8f0,color:#0f172a,stroke:#94a3b8;
@@ -135,7 +135,7 @@ Archivo: `src/cocomo-engine/__tests__/validation-case.test.ts`
 | **PDF reconstruye desde el motor** | `exportRecordPdf` vuelve a llamar a `estimate()`; el PDF nunca puede contradecir la pantalla. |
 | **`PM_NS = PM / EM_SCED`** | Implementación correcta de la ecuación de cronograma (el TDEV usa el esfuerzo SIN el multiplicador SCED). |
 | **SCED% ≠ valor EM de SCED** | Son dos tablas distintas; mezclarlas es el error clásico. Están separadas y documentadas. |
-| **Carga diferida** (jsPDF, Recharts) | Librerías pesadas en chunks aparte (`import()` / `React.lazy`); el arranque no las paga. |
+| **Carga diferida** (jsPDF, ExcelJS, Recharts) | Librerías pesadas en chunks aparte (`import()` / `React.lazy`); el arranque no las paga. |
 | **KaTeX para fórmulas** | Notación matemática real (Σ, ∏, exponentes), construida con utilidades puras y testeadas. |
 
 ---
@@ -143,22 +143,28 @@ Archivo: `src/cocomo-engine/__tests__/validation-case.test.ts`
 ## 6. Guion de demo (5–7 minutos)
 
 1. **Arrancar:** `npm run dev` → abrir la app.
-2. **Caso oficial:** KSLOC `100`, dejar los 5 SF y los 17 EM en sus valores → cambiar
-   los 5 Factores de Escala a **Muy Bajo** → **Calcular**.
+2. **Caso oficial:** nombre `Demo jurado`, KSLOC `100`, dejar los 17 EM en Nominal →
+   cambiar los 5 Factores de Escala a **Muy Bajo** → **Calcular**.
    - Señalar: **PM ≈ 833**, E = 1.2262, ΣSF = 31.62. *"Este es el ejemplo de validación
      oficial; lo mismo que afirma mi test automatizado."*
+   - Señalar las **4 tarjetas de métrica**, cada una con su color: esfuerzo (terracota),
+     duración (teal), equipo (violeta), costo (azul).
 3. **Selects dinámicos:** abrir el select de **TIME** → mostrar que solo tiene 4 niveles
    (Nominal→Extra Alto), y el de **CPLX** que tiene 6. *"Las opciones salen de la tabla
    oficial de cada driver, no son genéricas."*
 4. **Paso a paso:** abrir "Cálculo paso a paso" → mostrar las fórmulas en **notación real**
-   (Σ, ∏) y luego la **sustitución con los números** del usuario.
+   (Σ, ∏), la **sustitución con los números** del usuario y los gráficos integrados:
+   distribución de SF, comparación de EM (rojo sube el esfuerzo, verde lo baja, línea
+   Nominal = 1) y la **curva PM vs. tamaño** (*"con E > 1, duplicar el tamaño más que
+   duplica el esfuerzo: deseconomía de escala"*).
 5. **Tiempo y costo:** mostrar **TDEV ≈ 36.9 meses**, personal ≈ 22.6, e ingresar un costo
-   mensual (ej. `5000`) → costo total en vivo.
-6. **Gráficos:** abrir "Gráficos" → distribución de SF y comparación de EM (rojo sube el
-   esfuerzo, verde lo baja, línea Nominal = 1).
-7. **Historial + PDF:** mostrar el registro guardado, **recargar la página (F5)** para
-   probar que persiste, y **exportar un PDF**.
-8. **Cerrar con los tests:** en la terminal, `npm test` → **42 pruebas en verde**.
+   mensual (ej. `5000`) → costo total en vivo (y la tarjeta azul se actualiza).
+6. **Historial:** calcular una segunda variante (p. ej. KSLOC `50`) → aparece el
+   **gráfico de comparación** PM/TDEV entre estimaciones; probar **Cargar** para
+   repoblar el formulario y **recargar la página (F5)** para probar que persiste.
+7. **Exportar:** desde el panel de resultado, **PDF** (fórmulas + gráficos + costo),
+   **Excel** (4 hojas) y **CSV**.
+8. **Cerrar con los tests:** en la terminal, `npm test` → **60 pruebas en verde**.
 
 ---
 
@@ -181,7 +187,7 @@ R: Zod lo rechaza antes de tocar el dominio, y además el motor valida `ksloc > 
 doble defensa: en el adaptador (Zod) y en el núcleo.
 
 **P: ¿Cómo garantizas que el cálculo es correcto?**
-R: 42 pruebas unitarias, incluyendo el caso de aceptación oficial. El motor es de funciones
+R: 60 pruebas unitarias, incluyendo el caso de aceptación oficial. El motor es de funciones
 puras, así que cada fórmula se prueba de forma aislada.
 
 **P: ¿Por qué separas el motor de la interfaz?**
@@ -206,7 +212,7 @@ R: El esfuerzo SIN el multiplicador SCED. Como el PM ya lo incluye, lo obtengo d
 
 ```bash
 npm install        # dependencias
-npm test           # 42 pruebas (motor, cronograma, persistencia, PDF, LaTeX, gráficos)
+npm test           # 60 pruebas (motor, cronograma, persistencia, PDF, LaTeX, gráficos)
 npm run typecheck  # tipado estricto, sin "any"
 npm run dev        # servidor de desarrollo
 npm run build      # build de producción
@@ -214,7 +220,7 @@ npm run build      # build de producción
 
 ## 9. Cifras para cerrar
 
-- **42 pruebas** automatizadas en verde.
+- **60 pruebas** automatizadas en verde.
 - **22 selects** dinámicos (5 SF + 17 EM), cada uno con su rango oficial.
 - Modelo COCOMO II **completo**: esfuerzo (PM), tiempo (TDEV), personal y costo.
 - **0 valores** de tablas hardcodeados dentro de funciones.
@@ -233,7 +239,7 @@ software a partir de KSLOC + 5 Factores de Escala + 17 Multiplicadores de Esfuer
 
 | Modelo | Arquitectura | Calidad |
 |---|---|---|
-| Solo Post-Architecture | Motor TS puro, sin React | **42 pruebas** en verde |
+| Solo Post-Architecture | Motor TS puro, sin React | **60 pruebas** en verde |
 | A=2.94 · B=0.91 · C=3.67 · D=0.28 | UI solo *pinta* el resultado | Caso oficial validado |
 | Niveles cualitativos → tabla | Regla de dependencia | Tipado estricto, sin `any` |
 
